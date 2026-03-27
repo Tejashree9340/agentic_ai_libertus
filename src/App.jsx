@@ -1,22 +1,28 @@
 import { useState, useEffect, useRef } from "react";
+import toast, { Toaster } from "react-hot-toast";
 
 const N8N_WEBHOOK = import.meta.env.VITE_N8N_WEBHOOK_URL || "";
 
-const AREAS = ["Koramangala","HSR Layout","Indiranagar","Whitefield","Electronic City","Marathahalli","BTM Layout","Jayanagar","Bellandur","Bannerghatta Road","Yelahanka","Other"];
+/* ─── Data ──────────────────────────────────────────────────────────── */
+const AREAS = [
+  "Koramangala","HSR Layout","Indiranagar","Whitefield","Electronic City",
+  "Marathahalli","BTM Layout","Jayanagar","Bellandur","Bannerghatta Road",
+  "Yelahanka","Other",
+];
 
 const RED_FLAGS = [
-  "Landlord claims to be abroad, wants advance via UPI first",
-  "WhatsApp-only contact, refuses phone calls",
-  "Rent 30–40% below area market rate",
+  "Landlord claims to be abroad — wants advance via UPI first",
+  "WhatsApp-only contact; refuses phone calls or video",
+  "Rent 30–40 % below area market rate",
   "Asking 3–6 months advance upfront",
-  "No physical address until payment confirmed",
-  "Photos look too professional for the price point",
+  "No physical address until payment is confirmed",
+  "Photos look too professional for the listed price point",
 ];
 
 const HOW_STEPS = [
-  { num:"01", icon:"📋", title:"Submit Listing",  desc:"Paste the URL or describe the PG deal, area and rent." },
+  { num:"01", icon:"📋", title:"Submit Listing",  desc:"Paste the URL or describe the PG deal, area, and rent amount." },
   { num:"02", icon:"🤖", title:"AI Agent Runs",   desc:"n8n AI checks 12+ scam signals — price, contact patterns, keywords." },
-  { num:"03", icon:"📊", title:"Risk Score",      desc:"Get a 0–100 Scam Risk Score with flag-by-flag breakdown." },
+  { num:"03", icon:"📊", title:"Risk Score",      desc:"Receive a 0–100 Scam Risk Score with a flag-by-flag breakdown." },
   { num:"04", icon:"📧", title:"Report Saved",    desc:"Full report emailed. Community flags logged to protect other renters." },
 ];
 
@@ -24,203 +30,438 @@ const MOCK_HIGH = {
   score:82, verdict:"HIGH RISK",
   summary:"Multiple serious red flags detected. Do NOT pay any advance without in-person verification.",
   flags:[
-    {level:"danger",title:"WhatsApp-Only Contact",detail:"Top scam signal in Bangalore — scammers avoid traceable calls."},
-    {level:"danger",title:"Price vs Market Rate",detail:"Rent is 38% below area average. Classic bait pricing."},
-    {level:"danger",title:"Scam Keyword Match",detail:"Matched 4 known phrases: 'transfer advance', 'currently abroad', 'keys via courier'."},
-    {level:"warn",title:"Advance Amount",detail:"3-month advance requested. Max safe deposit is 1–2 months in Karnataka."},
-    {level:"warn",title:"Listing Age",detail:"Posted 2 days ago. Fresh scam listings are recycled frequently."},
-    {level:"ok",title:"Platform",detail:"OLX detected. Has some verification, but not foolproof."},
+    {level:"danger",title:"WhatsApp-Only Contact",    detail:"Top scam signal in Bangalore — scammers avoid traceable phone calls."},
+    {level:"danger",title:"Price vs. Market Rate",    detail:"Rent is 38 % below area average. Classic bait-and-switch pricing."},
+    {level:"danger",title:"Scam Keyword Match",       detail:"Matched 4 known phrases: 'transfer advance', 'currently abroad', 'keys via courier'."},
+    {level:"warn",  title:"Advance Amount",           detail:"3-month advance requested. Legal max in Karnataka is 1–2 months."},
+    {level:"warn",  title:"Listing Age",              detail:"Posted 2 days ago. Fresh lists are recycled by scammers frequently."},
+    {level:"ok",    title:"Platform",                 detail:"OLX detected — has some identity verification, but not foolproof."},
   ],
 };
 
 const MOCK_LOW = {
   score:34, verdict:"LOOKS SAFE",
-  summary:"No major red flags found. A few items to verify in person before paying.",
+  summary:"No major red flags found. A few items to verify in person before paying any advance.",
   flags:[
-    {level:"ok",title:"Contact Method",detail:"Phone call available — much lower risk than WhatsApp-only."},
-    {level:"ok",title:"Price vs Market",detail:"Rent aligns with the area average range."},
-    {level:"ok",title:"Keyword Analysis",detail:"No high-urgency scam phrases found in listing."},
-    {level:"warn",title:"Advance Amount",detail:"Always verify advance amount in writing before any transfer."},
-    {level:"ok",title:"Listing Age",detail:"Listing is 18 days old — lower churn risk."},
-    {level:"ok",title:"Platform",detail:"Verified listing platform with background check available."},
+    {level:"ok",  title:"Contact Method",  detail:"Phone call available — significantly lower risk than WhatsApp-only contact."},
+    {level:"ok",  title:"Price vs. Market",detail:"Rent aligns with the current area average range."},
+    {level:"ok",  title:"Keyword Analysis",detail:"No high-urgency scam phrases found in the listing text."},
+    {level:"warn",title:"Advance Amount",  detail:"Always confirm the advance amount in writing before any transfer."},
+    {level:"ok",  title:"Listing Age",    detail:"Listing is 18 days old — lower churn risk compared to fresh listings."},
+    {level:"ok",  title:"Platform",       detail:"Verified listing platform with background-check option available."},
   ],
 };
 
-const css = `
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{background:#080808;color:#E8E8E8;font-family:'Sora',sans-serif;min-height:100vh;overflow-x:hidden}
-::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#080808}::-webkit-scrollbar-thumb{background:#242424;border-radius:2px}
-input,textarea,select{font-family:'Sora',sans-serif;background:#191919;border:1px solid #242424;color:#E8E8E8;border-radius:4px;padding:12px 16px;font-size:14px;width:100%;outline:none;transition:border-color .2s,box-shadow .2s;resize:none;appearance:none}
-input:focus,textarea:focus,select:focus{border-color:#F59E0B;box-shadow:0 0 0 3px rgba(245,158,11,.12)}
-select option{background:#191919}
-@keyframes fadeUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
-@keyframes fadeIn{from{opacity:0}to{opacity:1}}
-@keyframes slideRight{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:translateX(0)}}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
-.fu0{animation:fadeUp .55s ease both}
-.fu1{animation:fadeUp .55s .1s ease both;opacity:0;animation-fill-mode:forwards}
-.fu2{animation:fadeUp .55s .2s ease both;opacity:0;animation-fill-mode:forwards}
-.fu3{animation:fadeUp .55s .3s ease both;opacity:0;animation-fill-mode:forwards}
-.fu4{animation:fadeUp .55s .4s ease both;opacity:0;animation-fill-mode:forwards}
-.step{background:#111;padding:28px 24px;transition:background .2s}
-.step:hover{background:#191919}
-.flag-row{display:flex;align-items:flex-start;gap:14px;padding:14px 20px;border-bottom:1px solid #242424;animation:slideRight .4s ease both;opacity:0;animation-fill-mode:forwards}
-.flag-row:last-child{border-bottom:none}
-@media(max-width:768px){
-  .main-grid{grid-template-columns:1fr!important}
-  .result-grid{grid-template-columns:1fr!important}
-  .steps-grid{grid-template-columns:1fr 1fr!important}
-  .sidebar{display:none!important}
-  .hero-h1{font-size:64px!important}
-  .pad-h{padding-left:20px!important;padding-right:20px!important}
-}
-`;
-
-function useCountUp(target,dur=1400){
-  const [v,setV]=useState(0);
-  useEffect(()=>{
-    let s=null;
-    const t=(ts)=>{ if(!s)s=ts; const p=Math.min((ts-s)/dur,1); setV(Math.round(p*target)); if(p<1)requestAnimationFrame(t); };
-    requestAnimationFrame(t);
-  },[target]);
+/* ─── Helpers ───────────────────────────────────────────────────────── */
+function useCountUp(target, dur = 1400) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    let start = null;
+    const tick = (ts) => {
+      if (!start) start = ts;
+      const p = Math.min((ts - start) / dur, 1);
+      setV(Math.round(p * target));
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, [target, dur]);
   return v;
 }
 
-function rc(s){return s>65?"#EF4444":s>35?"#EAB308":"#22C55E"}
+function riskColor(score) {
+  return score > 65 ? "#EF4444" : score > 35 ? "#EAB308" : "#22C55E";
+}
 
-function Noise(){return <div style={{position:"fixed",inset:0,pointerEvents:"none",zIndex:900,opacity:.3,backgroundImage:`url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E")`}}/>}
+/* ─── Animated Background (canvas-based, theme-aware) ──────────────── */
+const ORBS = [
+  { x: 0.12, y: 0.08, r: 340, color: "#F59E0B", dx: 0.00018, dy: 0.00012 },
+  { x: 0.85, y: 0.80, r: 400, color: "#EF4444", dx:-0.00014, dy:-0.00010 },
+  { x: 0.60, y: 0.42, r: 260, color: "#6366F1", dx: 0.00010, dy:-0.00016 },
+  { x: 0.20, y: 0.72, r: 200, color: "#22C55E", dx:-0.00016, dy: 0.00014 },
+];
 
-function Nav(){
-  return(
-    <nav className="pad-h" style={{position:"sticky",top:0,zIndex:100,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"18px 48px",borderBottom:"1px solid #242424",background:"rgba(8,8,8,.9)",backdropFilter:"blur(16px)"}}>
-      <span style={{fontFamily:"'Bebas Neue'",fontSize:28,letterSpacing:3,color:"#F59E0B"}}>PG<span style={{color:"#E8E8E8"}}>Check</span></span>
-      <span style={{background:"rgba(245,158,11,.1)",border:"1px solid #78490A",color:"#F59E0B",fontFamily:"'JetBrains Mono'",fontSize:10,letterSpacing:2,padding:"5px 12px",borderRadius:2}}>BANGALORE · BETA</span>
+function Background({ theme }) {
+  const canvasRef = useRef(null);
+  const orbState  = useRef(ORBS.map(o => ({ ...o })));
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let raf;
+    let t = 0;
+
+    const dark = theme !== "light";
+
+    const resize = () => {
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const draw = () => {
+      const W = canvas.width;
+      const H = canvas.height;
+      t += 1;
+
+      ctx.clearRect(0, 0, W, H);
+
+      /* ── dot grid ─────────────────────────────────────── */
+      const gridColor = dark ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.06)";
+      const CELL = 36;
+      const offset = (t * 0.25) % CELL;
+      ctx.fillStyle = gridColor;
+      for (let x = -CELL + offset; x < W + CELL; x += CELL) {
+        for (let y = -CELL + offset; y < H + CELL; y += CELL) {
+          ctx.beginPath();
+          ctx.arc(x, y, 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      /* ── orbs ─────────────────────────────────────────── */
+      const orbs = orbState.current;
+      orbs.forEach(o => {
+        // Figure-8 drift using sine/cosine offsets
+        const ox = o.x + Math.sin(t * o.dx * 6000 + o.r) * 0.12;
+        const oy = o.y + Math.cos(t * o.dy * 6000 + o.r) * 0.10;
+        const cx = ox * W;
+        const cy = oy * H;
+
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, o.r);
+        const alpha = dark ? 0.38 : 0.22;
+        grad.addColorStop(0, o.color + Math.round(alpha * 255).toString(16).padStart(2,"0"));
+        grad.addColorStop(1, o.color + "00");
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, o.r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.filter = "blur(0px)"; // blur done by radius falloff
+        ctx.fill();
+      });
+      ctx.filter = "none";
+
+      /* ── top glow line ────────────────────────────────── */
+      const lineGrad = ctx.createLinearGradient(0, 0, W, 0);
+      lineGrad.addColorStop(0,   "transparent");
+      lineGrad.addColorStop(0.3, "#F59E0B" + "bb");
+      lineGrad.addColorStop(0.5, "#EF4444" + "dd");
+      lineGrad.addColorStop(0.7, "#F59E0B" + "bb");
+      lineGrad.addColorStop(1,   "transparent");
+      const pulse = 0.5 + 0.5 * Math.sin(t * 0.02);
+      ctx.globalAlpha = 0.5 + 0.4 * pulse;
+      ctx.strokeStyle = lineGrad;
+      ctx.lineWidth   = 1.5;
+      ctx.shadowColor = "#F59E0B";
+      ctx.shadowBlur  = 12 + 8 * pulse;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.08, 1);
+      ctx.lineTo(W * 0.92, 1);
+      ctx.stroke();
+      ctx.globalAlpha  = 1;
+      ctx.shadowBlur   = 0;
+
+      /* ── scan line ────────────────────────────────────── */
+      const scanY = ((t * 0.6) % (H + 20)) - 10;
+      const scanGrad = ctx.createLinearGradient(0, 0, W, 0);
+      scanGrad.addColorStop(0,   "transparent");
+      scanGrad.addColorStop(0.4, dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)");
+      scanGrad.addColorStop(0.6, dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)");
+      scanGrad.addColorStop(1,   "transparent");
+      ctx.strokeStyle = scanGrad;
+      ctx.lineWidth   = 1;
+      ctx.beginPath();
+      ctx.moveTo(0,  scanY);
+      ctx.lineTo(W,  scanY);
+      ctx.stroke();
+
+      raf = requestAnimationFrame(draw);
+    };
+
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+    };
+  }, [theme]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 0,
+        pointerEvents: "none",
+        width: "100vw",
+        height: "100vh",
+      }}
+    />
+  );
+}
+
+function useTheme() {
+  const [theme, setTheme] = useState(() =>
+    localStorage.getItem("pgcheck-theme") || "dark"
+  );
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("pgcheck-theme", theme);
+  }, [theme]);
+
+  const toggle = () => setTheme(t => t === "dark" ? "light" : "dark");
+  return { theme, toggle };
+}
+
+/* ─── Components ────────────────────────────────────────────────────── */
+
+function ThemeToggle({ theme, toggle }) {
+  return (
+    <button
+      onClick={toggle}
+      className="btn btn-ghost btn-circle btn-sm tooltip tooltip-bottom"
+      data-tip={theme === "dark" ? "Switch to Light" : "Switch to Dark"}
+      aria-label="Toggle theme"
+    >
+      {theme === "dark" ? (
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+            d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707M17.657 17.657l-.707-.707M6.343 6.343l-.707-.707M12 7a5 5 0 100 10 5 5 0 000-10z" />
+        </svg>
+      ) : (
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+            d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
+function Nav({ theme, toggle }) {
+  return (
+    <nav className="sticky top-0 z-50 border-b border-base-300 bg-base-100/80 backdrop-blur-xl">
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 flex items-center justify-between h-16">
+        {/* Logo */}
+        <span className="font-display text-3xl tracking-widest leading-none select-none">
+          <span className="text-amber-400">PG</span>
+          <span className="text-base-content">Check</span>
+        </span>
+
+        {/* Right side */}
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2 bg-amber-400/10 border border-amber-800/40 text-amber-400 font-mono-pgc text-[10px] tracking-widest px-3 py-1.5 rounded-full">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 anim-pulse-dot inline-block" />
+            BANGALORE · BETA
+          </div>
+          <ThemeToggle theme={theme} toggle={toggle} />
+        </div>
+      </div>
     </nav>
   );
 }
 
-function CautionTape(){return <div style={{height:20,margin:"0 0 64px",background:"repeating-linear-gradient(-45deg,#F59E0B,#F59E0B 18px,#000 18px,#000 36px)",opacity:.12}}/>}
-
-function FL({children}){return <label style={{display:"block",fontSize:10,letterSpacing:1.5,textTransform:"uppercase",color:"#555",marginBottom:8,fontWeight:600}}>{children}</label>}
-
-function Toast({msg}){
-  if(!msg)return null;
-  return <div style={{position:"fixed",bottom:32,right:32,background:"#111",border:"1px solid #242424",borderLeft:"3px solid #F59E0B",padding:"14px 20px",borderRadius:4,fontSize:13,zIndex:200,animation:"fadeIn .3s ease",maxWidth:320,boxShadow:"0 8px 32px rgba(0,0,0,.6)"}}>{msg}</div>;
+function FieldLabel({ children }) {
+  return (
+    <label className="block font-mono-pgc text-[10px] tracking-widest uppercase text-base-content/40 mb-2 font-semibold">
+      {children}
+    </label>
+  );
 }
 
-function Hero({onCTA}){
-  return(
-    <section className="pad-h" style={{maxWidth:1160,margin:"0 auto",padding:"88px 48px 64px"}}>
-      <div className="fu0" style={{display:"inline-flex",alignItems:"center",gap:10,background:"rgba(245,158,11,.08)",border:"1px solid #78490A",color:"#F59E0B",fontFamily:"'JetBrains Mono'",fontSize:10,letterSpacing:2,padding:"6px 14px",borderRadius:2,marginBottom:28}}>
-        <span style={{width:7,height:7,borderRadius:"50%",background:"#F59E0B",animation:"pulseDot 2s infinite",display:"inline-block"}}/>
+function Hero({ onCTA }) {
+  return (
+    <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-20 pb-16">
+      {/* Badge */}
+      <div className="anim-fu0 inline-flex items-center gap-2 bg-amber-400/10 border border-amber-800/40 text-amber-400 font-mono-pgc text-[10px] tracking-widest px-4 py-2 rounded-full mb-8">
+        <span className="w-2 h-2 rounded-full bg-amber-400 anim-pulse-dot inline-block" />
         AI-POWERED SCAM DETECTION · BANGALORE 2025
       </div>
-      <h1 className="hero-h1 fu1" style={{fontFamily:"'Bebas Neue'",fontSize:"clamp(64px,10vw,120px)",lineHeight:.9,letterSpacing:2,marginBottom:28}}>
-        DON'T GET<br/><span style={{color:"#EF4444"}}>SCAMMED</span><br/>IN <span style={{color:"#F59E0B"}}>BANGALORE</span>
+
+      {/* Headline */}
+      <h1 className="anim-fu1 font-display leading-none mb-7" style={{ fontSize:"clamp(60px,9vw,112px)" }}>
+        DON'T GET<br />
+        <span className="text-red-500">SCAMMED</span><br />
+        IN <span className="text-amber-400">BANGALORE</span>
       </h1>
-      <p className="fu2" style={{fontSize:17,color:"#555",maxWidth:540,lineHeight:1.7,fontWeight:300,marginBottom:40}}>
-        Paste a PG or rental listing URL. Our AI agent cross-checks 12+ scam signals in seconds — before you pay a single rupee.
+
+      {/* Sub-headline */}
+      <p className="anim-fu2 text-lg text-base-content/50 max-w-xl leading-relaxed font-light mb-10">
+        Paste a PG or rental listing URL. Our AI agent cross-checks 12+&nbsp;scam
+        signals in seconds — before you pay a single rupee.
       </p>
-      <div className="fu3" style={{display:"flex",gap:40,marginBottom:48,flexWrap:"wrap"}}>
-        {[["68%","Listings have red flags"],["₹45K","Avg. amount lost"],["12s","Analysis time"]].map(([n,l])=>(
-          <div key={l} style={{borderLeft:"2px solid #242424",paddingLeft:16}}>
-            <div style={{fontFamily:"'Bebas Neue'",fontSize:38,color:"#F59E0B",lineHeight:1}}>{n}</div>
-            <div style={{fontSize:11,color:"#555",marginTop:4}}>{l}</div>
+
+      {/* Stats */}
+      <div className="anim-fu3 flex flex-wrap gap-10 mb-12">
+        {[["68%","Listings have red flags"],["₹45K","Avg. amount lost"],["12s","Analysis time"]].map(([n, l]) => (
+          <div key={l} className="border-l-2 border-base-300 pl-4">
+            <div className="font-display text-4xl text-amber-400 leading-none">{n}</div>
+            <div className="text-xs text-base-content/40 mt-1 tracking-wide">{l}</div>
           </div>
         ))}
       </div>
-      <button className="fu4" onClick={onCTA} style={{background:"#F59E0B",color:"#000",border:"none",borderRadius:3,padding:"16px 40px",fontFamily:"'Bebas Neue'",fontSize:22,letterSpacing:2,cursor:"pointer",transition:"all .2s",boxShadow:"0 0 40px rgba(245,158,11,.15)"}}
-        onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-2px)";e.currentTarget.style.boxShadow="0 8px 32px rgba(245,158,11,.35)"}}
-        onMouseLeave={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow="0 0 40px rgba(245,158,11,.15)"}}>
+
+      {/* CTA */}
+      <button
+        onClick={onCTA}
+        className="anim-fu4 btn btn-warning text-black font-display text-xl tracking-widest px-10 py-4 h-auto rounded-lg shadow-lg hover:shadow-amber-400/30 hover:-translate-y-0.5 transition-all duration-200"
+      >
         CHECK YOUR LISTING →
       </button>
     </section>
   );
 }
 
-function SideCard({title,children}){
-  return(
-    <div style={{background:"#111",border:"1px solid #242424",borderRadius:6,padding:20}}>
-      <div style={{fontFamily:"'JetBrains Mono'",fontSize:10,letterSpacing:2,color:"#F59E0B",textTransform:"uppercase",marginBottom:14}}>{title}</div>
-      {children}
+function SideCard({ title, children }) {
+  return (
+    <div className="card bg-base-200 border border-base-300 shadow-sm">
+      <div className="card-body p-5">
+        <h3 className="font-mono-pgc text-[10px] tracking-widest text-amber-400 uppercase mb-3">{title}</h3>
+        {children}
+      </div>
     </div>
   );
 }
 
-function AnalyzeForm({onResult}){
-  const [tab,setTab]=useState("url");
-  const [url,setUrl]=useState("");
-  const [desc,setDesc]=useState("");
-  const [area,setArea]=useState("");
-  const [rent,setRent]=useState("");
-  const [contact,setContact]=useState("");
-  const [email,setEmail]=useState("");
-  const [loading,setLoading]=useState(false);
-  const [toast,setToast]=useState("");
+function AnalyzeForm({ onResult }) {
+  const [tab, setTab]         = useState("url");
+  const [url, setUrl]         = useState("");
+  const [desc, setDesc]       = useState("");
+  const [area, setArea]       = useState("");
+  const [rent, setRent]       = useState("");
+  const [contact, setContact] = useState("");
+  const [email, setEmail]     = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const showToast=(m)=>{setToast(m);setTimeout(()=>setToast(""),3500)};
-
-  const analyze=async()=>{
-    const input=tab==="url"?url:desc;
-    if(!input.trim()){showToast("⚠️ Please paste a URL or describe the listing.");return;}
-    setLoading(true);
-    const payload={mode:tab,listing_url:url,listing_description:desc,area,rent,contact,email,timestamp:new Date().toISOString()};
-    try{
-      if(!N8N_WEBHOOK||N8N_WEBHOOK==="YOUR_N8N_WEBHOOK_URL_HERE")throw new Error("no webhook");
-      const r=await fetch(N8N_WEBHOOK,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-      onResult(await r.json());
-    }catch{
-      await new Promise(r=>setTimeout(r,2000));
-      const risky=contact.includes("WhatsApp")||(parseInt(rent)>0&&parseInt(rent)<10000);
-      onResult(risky?MOCK_HIGH:MOCK_LOW);
+  const analyze = async () => {
+    const input = tab === "url" ? url : desc;
+    if (!input.trim()) {
+      toast.error("Please paste a URL or describe the listing.", { id: "empty-input" });
+      return;
     }
-    setLoading(false);
+
+    setLoading(true);
+    const loadId = toast.loading("Analyzing listing with AI…");
+
+    const payload = {
+      mode: tab, listing_url: url, listing_description: desc,
+      area, rent, contact, email, timestamp: new Date().toISOString(),
+    };
+
+    try {
+      if (!N8N_WEBHOOK || N8N_WEBHOOK === "YOUR_N8N_WEBHOOK_URL_HERE")
+        throw new Error("no webhook");
+
+      const r = await fetch(N8N_WEBHOOK, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await r.json();
+      toast.success("Analysis complete!", { id: loadId });
+      onResult(data);
+    } catch {
+      await new Promise(r => setTimeout(r, 2200));
+      const risky = contact.includes("WhatsApp") || (parseInt(rent) > 0 && parseInt(rent) < 10000);
+      toast.success("Analysis complete!", { id: loadId });
+      onResult(risky ? MOCK_HIGH : MOCK_LOW);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const tSt=(active)=>({flex:1,padding:"10px 8px",border:"none",cursor:"pointer",fontFamily:"'Sora'",fontSize:13,fontWeight:active?600:400,background:active?"#F59E0B":"transparent",color:active?"#000":"#555",transition:"all .2s"});
-
-  return(
-    <div className="main-grid pad-h" style={{maxWidth:1160,margin:"0 auto",padding:"0 48px 80px",display:"grid",gridTemplateColumns:"1fr 360px",gap:28,alignItems:"start"}}>
-      <div style={{background:"#111",border:"1px solid #242424",borderRadius:6,overflow:"hidden"}}>
-        <div style={{padding:"18px 24px",borderBottom:"1px solid #242424",display:"flex",alignItems:"center",gap:10}}>
-          <div style={{width:9,height:9,borderRadius:"50%",background:"#F59E0B"}}/>
-          <span style={{fontFamily:"'JetBrains Mono'",fontSize:12,letterSpacing:1,color:"#555",textTransform:"uppercase"}}>Analyze a Listing</span>
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-8 pb-20 grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 items-start">
+      {/* ── Main Card ── */}
+      <div className="card bg-base-200 border border-base-300 shadow-md overflow-hidden">
+        {/* Card Header */}
+        <div className="flex items-center gap-3 px-6 py-4 border-b border-base-300">
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-400 anim-pulse-dot" />
+          <span className="font-mono-pgc text-xs tracking-widest text-base-content/40 uppercase">
+            Analyze a Listing
+          </span>
         </div>
-        <div style={{padding:"28px 24px"}}>
-          <div style={{display:"flex",border:"1px solid #242424",borderRadius:4,overflow:"hidden",marginBottom:24}}>
-            <button style={tSt(tab==="url")} onClick={()=>setTab("url")}>Paste URL</button>
-            <button style={tSt(tab==="describe")} onClick={()=>setTab("describe")}>Describe the Deal</button>
+
+        <div className="card-body p-6 gap-5">
+          {/* Tabs */}
+          <div role="tablist" className="tabs tabs-boxed bg-base-300 p-1 rounded-lg w-full">
+            <button
+              role="tab"
+              className={`tab flex-1 text-sm font-medium transition-all ${tab === "url" ? "tab-active font-semibold" : "text-base-content/50"}`}
+              onClick={() => setTab("url")}
+            >
+              Paste URL
+            </button>
+            <button
+              role="tab"
+              className={`tab flex-1 text-sm font-medium transition-all ${tab === "describe" ? "tab-active font-semibold" : "text-base-content/50"}`}
+              onClick={() => setTab("describe")}
+            >
+              Describe the Deal
+            </button>
           </div>
 
-          {tab==="url"?(
-            <div style={{marginBottom:20}}>
-              <FL>Listing URL (OLX, MagicBricks, 99acres, Facebook…)</FL>
-              <input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://www.olx.in/item/..."/>
+          {/* URL / Describe input */}
+          {tab === "url" ? (
+            <div>
+              <FieldLabel>Listing URL (OLX, MagicBricks, 99acres, Facebook…)</FieldLabel>
+              <input
+                type="url"
+                className="input input-bordered w-full bg-base-100 focus:border-amber-400 focus:outline-none"
+                value={url}
+                onChange={e => setUrl(e.target.value)}
+                placeholder="https://www.olx.in/item/…"
+              />
             </div>
-          ):(
-            <div style={{marginBottom:20}}>
-              <FL>Describe the listing or paste the ad text</FL>
-              <textarea rows={5} value={desc} onChange={e=>setDesc(e.target.value)} placeholder="e.g. 2BHK in Koramangala, ₹18,000/month, WhatsApp only, landlord abroad, wants ₹2L advance…"/>
+          ) : (
+            <div>
+              <FieldLabel>Describe the listing or paste the ad text</FieldLabel>
+              <textarea
+                rows={5}
+                className="textarea textarea-bordered w-full bg-base-100 focus:border-amber-400 focus:outline-none resize-none"
+                value={desc}
+                onChange={e => setDesc(e.target.value)}
+                placeholder="e.g. 2BHK in Koramangala, ₹18,000/month, WhatsApp only, landlord abroad, wants ₹2L advance…"
+              />
             </div>
           )}
 
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:20}}>
-            <div><FL>Area / Locality</FL>
-              <select value={area} onChange={e=>setArea(e.target.value)}>
+          {/* Area + Rent */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel>Area / Locality</FieldLabel>
+              <select
+                className="select select-bordered w-full bg-base-100 focus:border-amber-400 focus:outline-none"
+                value={area}
+                onChange={e => setArea(e.target.value)}
+              >
                 <option value="">Select area</option>
-                {AREAS.map(a=><option key={a}>{a}</option>)}
+                {AREAS.map(a => <option key={a}>{a}</option>)}
               </select>
             </div>
-            <div><FL>Monthly Rent Quoted (₹)</FL>
-              <input type="number" value={rent} onChange={e=>setRent(e.target.value)} placeholder="e.g. 15000"/>
+            <div>
+              <FieldLabel>Monthly Rent Quoted (₹)</FieldLabel>
+              <input
+                type="number"
+                className="input input-bordered w-full bg-base-100 focus:border-amber-400 focus:outline-none"
+                value={rent}
+                onChange={e => setRent(e.target.value)}
+                placeholder="e.g. 15000"
+              />
             </div>
           </div>
 
-          <div style={{marginBottom:20}}>
-            <FL>Contact Method Used</FL>
-            <select value={contact} onChange={e=>setContact(e.target.value)}>
+          {/* Contact method */}
+          <div>
+            <FieldLabel>Contact Method Used</FieldLabel>
+            <select
+              className="select select-bordered w-full bg-base-100 focus:border-amber-400 focus:outline-none"
+              value={contact}
+              onChange={e => setContact(e.target.value)}
+            >
               <option value="">Select</option>
               <option>WhatsApp only (no call)</option>
               <option>Phone call available</option>
@@ -230,120 +471,224 @@ function AnalyzeForm({onResult}){
             </select>
           </div>
 
-          <div style={{marginBottom:24}}>
-            <FL>Your Email (to receive report)</FL>
-            <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@email.com"/>
+          {/* Email */}
+          <div>
+            <FieldLabel>Your Email — to receive the full report</FieldLabel>
+            <input
+              type="email"
+              className="input input-bordered w-full bg-base-100 focus:border-amber-400 focus:outline-none"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="you@email.com"
+            />
           </div>
 
-          <button onClick={analyze} disabled={loading} style={{width:"100%",padding:"16px",background:loading?"#78490A":"#F59E0B",color:"#000",border:"none",borderRadius:4,fontFamily:"'Bebas Neue'",fontSize:22,letterSpacing:2,cursor:loading?"not-allowed":"pointer",transition:"all .2s",display:"flex",alignItems:"center",justifyContent:"center",gap:10}}
-            onMouseEnter={e=>{if(!loading){e.currentTarget.style.boxShadow="0 8px 28px rgba(245,158,11,.35)";e.currentTarget.style.transform="translateY(-1px)"}}}
-            onMouseLeave={e=>{e.currentTarget.style.boxShadow="none";e.currentTarget.style.transform=""}}>
-            {loading&&<span style={{width:18,height:18,border:"2px solid rgba(0,0,0,.3)",borderTopColor:"#000",borderRadius:"50%",animation:"spin .7s linear infinite",display:"inline-block"}}/>}
-            {loading?"ANALYZING LISTING...":"ANALYZE THIS LISTING"}
+          {/* Submit */}
+          <button
+            onClick={analyze}
+            disabled={loading}
+            className="btn btn-warning text-black font-display text-xl tracking-widest w-full h-14 rounded-lg shadow hover:shadow-amber-400/25 hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none"
+          >
+            {loading ? (
+              <span className="loading loading-spinner loading-sm mr-2" />
+            ) : null}
+            {loading ? "ANALYZING LISTING…" : "ANALYZE THIS LISTING"}
           </button>
-          <p style={{fontSize:11,color:"#444",textAlign:"center",marginTop:12,lineHeight:1.6}}>Free · No account needed · AI guidance, not legal advice</p>
+
+          <p className="text-center text-[11px] text-base-content/30 leading-relaxed -mt-1">
+            Free · No account required · AI guidance, not legal advice
+          </p>
         </div>
       </div>
 
-      <div className="sidebar" style={{display:"flex",flexDirection:"column",gap:18}}>
+      {/* ── Sidebar ── */}
+      <div className="flex flex-col gap-4">
         <SideCard title="🚨 Top Scam Patterns">
-          {RED_FLAGS.map((f,i)=><div key={i} style={{display:"flex",gap:10,marginBottom:11,fontSize:12,color:"#bbb",lineHeight:1.5}}><span style={{color:"#EF4444",flexShrink:0}}>⚠</span>{f}</div>)}
+          <ul className="space-y-2.5">
+            {RED_FLAGS.map((f, i) => (
+              <li key={i} className="flex gap-2.5 text-[12px] text-base-content/60 leading-relaxed">
+                <span className="text-red-500 shrink-0 mt-0.5">⚠</span>
+                {f}
+              </li>
+            ))}
+          </ul>
         </SideCard>
-        <SideCard title="📍 High-Risk Areas Now">
-          {["Koramangala","HSR Layout","Whitefield","Bellandur","Electronic City","Marathahalli"].map(a=>(
-            <span key={a} style={{display:"inline-block",background:"#191919",border:"1px solid #242424",padding:"3px 10px",borderRadius:20,fontSize:11,color:"#555",margin:"3px",fontFamily:"'JetBrains Mono'"}}>{a}</span>
-          ))}
+
+        <SideCard title="📍 High-Risk Areas Right Now">
+          <div className="flex flex-wrap gap-1.5">
+            {["Koramangala","HSR Layout","Whitefield","Bellandur","Electronic City","Marathahalli"].map(a => (
+              <span key={a} className="badge badge-ghost font-mono-pgc text-[10px] tracking-wide border border-base-300 px-2.5 py-1">
+                {a}
+              </span>
+            ))}
+          </div>
         </SideCard>
+
         <SideCard title="✅ What We Check">
-          <div style={{fontSize:12,color:"#555",lineHeight:2.1}}>Price vs area average · Contact pattern · Urgency language · Advance logic · Listing age · Phone checks · Scam keywords · Platform trust · Area rent data · Overall risk</div>
+          <p className="text-[12px] text-base-content/50 leading-7">
+            Price vs. area average · Contact pattern · Urgency language ·
+            Advance logic · Listing age · Phone verification · Scam keywords ·
+            Platform trust · Area rent data · Overall risk index
+          </p>
         </SideCard>
       </div>
-      <Toast msg={toast}/>
     </div>
   );
 }
 
-function RiskMeter({score}){
-  const animated=useCountUp(score);
-  const color=rc(score);
-  const circ=2*Math.PI*54;
-  const offset=circ-(circ*animated/100);
-  return(
-    <div style={{position:"relative",width:168,height:168,margin:"0 auto 20px"}}>
-      <svg viewBox="0 0 120 120" style={{transform:"rotate(-90deg)",width:"100%",height:"100%"}}>
-        <circle cx="60" cy="60" r="54" fill="none" stroke="#191919" strokeWidth="9"/>
-        <circle cx="60" cy="60" r="54" fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset} style={{transition:"stroke-dashoffset .04s linear"}}/>
+function RiskMeter({ score }) {
+  const animated = useCountUp(score);
+  const color    = riskColor(score);
+  const circ     = 2 * Math.PI * 54;
+  const offset   = circ - (circ * animated / 100);
+
+  return (
+    <div className="relative w-44 h-44 mx-auto mb-5">
+      <svg viewBox="0 0 120 120" className="w-full h-full" style={{ transform:"rotate(-90deg)" }}>
+        <circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" className="text-base-300" strokeWidth="9" />
+        <circle cx="60" cy="60" r="54" fill="none" stroke={color} strokeWidth="9"
+          strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset}
+          style={{ transition:"stroke-dashoffset .04s linear" }}
+        />
       </svg>
-      <div style={{position:"absolute",top:"50%",left:"50%",transform:"translate(-50%,-50%)",fontFamily:"'Bebas Neue'",fontSize:52,color,lineHeight:1}}>{animated}</div>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-display leading-none text-5xl" style={{ color }}>{animated}</span>
+        <span className="font-mono-pgc text-[9px] tracking-widest text-base-content/40 mt-1">/ 100</span>
+      </div>
     </div>
   );
 }
 
-const LVL={danger:{color:"#EF4444",bg:"rgba(239,68,68,.12)",icon:"✕"},warn:{color:"#EAB308",bg:"rgba(234,179,8,.12)",icon:"!"},ok:{color:"#22C55E",bg:"rgba(34,197,94,.12)",icon:"✓"}};
+const LVL = {
+  danger: { color:"#EF4444", bg:"rgba(239,68,68,.12)",  icon:"✕" },
+  warn:   { color:"#EAB308", bg:"rgba(234,179,8,.12)",  icon:"!" },
+  ok:     { color:"#22C55E", bg:"rgba(34,197,94,.12)",  icon:"✓" },
+};
 
-function FlagRow({flag,delay}){
-  const l=LVL[flag.level];
-  return(
-    <div className="flag-row" style={{animationDelay:`${delay}s`}}>
-      <div style={{width:28,height:28,borderRadius:"50%",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",background:l.bg,color:l.color,fontSize:13,fontWeight:700}}>{l.icon}</div>
+function FlagRow({ flag, delay }) {
+  const l = LVL[flag.level];
+  return (
+    <div
+      className="anim-slide flex items-start gap-4 px-5 py-4 border-b border-base-300 last:border-b-0"
+      style={{ animationDelay:`${delay}s` }}
+    >
+      <div
+        className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[13px] font-bold"
+        style={{ background: l.bg, color: l.color }}
+      >
+        {l.icon}
+      </div>
       <div>
-        <div style={{fontWeight:600,fontSize:14,marginBottom:3}}>{flag.title}</div>
-        <div style={{fontSize:12,color:"#555",lineHeight:1.5}}>{flag.detail}</div>
+        <div className="font-semibold text-sm text-base-content mb-0.5">{flag.title}</div>
+        <div className="text-xs text-base-content/50 leading-relaxed">{flag.detail}</div>
       </div>
     </div>
   );
 }
 
-function ResultSection({result,onReset}){
-  const score=result.score||0;
-  const color=rc(score);
-  const badge=score>65?"DO NOT PAY ADVANCE":score>35?"VERIFY IN PERSON":"PROCEED CAREFULLY";
-  return(
-    <section className="pad-h" style={{maxWidth:1160,margin:"0 auto",padding:"0 48px 80px",animation:"fadeIn .4s ease"}}>
-      <div style={{display:"flex",alignItems:"center",gap:20,marginBottom:36,paddingBottom:24,borderBottom:"1px solid #242424",flexWrap:"wrap"}}>
-        <div style={{fontFamily:"'Bebas Neue'",fontSize:48,letterSpacing:2,color,textShadow:`0 0 40px ${color}66`}}>{result.verdict}</div>
-        <div style={{background:`${color}18`,border:`1px solid ${color}`,color,padding:"4px 14px",borderRadius:2,fontFamily:"'JetBrains Mono'",fontSize:11,letterSpacing:2}}>{badge}</div>
+function ResultSection({ result, onReset }) {
+  const score  = result.score || 0;
+  const color  = riskColor(score);
+  const badge  = score > 65 ? "DO NOT PAY ADVANCE" : score > 35 ? "VERIFY IN PERSON" : "PROCEED CAREFULLY";
+
+  const handleReport = () => {
+    toast.success("Scam reported! Thank you for keeping Bangalore safer. 🙏", { duration: 4000 });
+  };
+  const handleShare = () => {
+    navigator.clipboard?.writeText(window.location.href);
+    toast("Link copied to clipboard.", { icon: "📋" });
+  };
+
+  return (
+    <section className="max-w-6xl mx-auto px-4 sm:px-8 pb-20 anim-fi">
+      {/* Verdict header */}
+      <div className="flex items-center gap-5 mb-10 pb-6 border-b border-base-300 flex-wrap">
+        <h2
+          className="font-display leading-none text-5xl sm:text-6xl"
+          style={{ color, textShadow:`0 0 40px ${color}55` }}
+        >
+          {result.verdict}
+        </h2>
+        <span
+          className="font-mono-pgc text-[11px] tracking-widest px-4 py-1.5 rounded-full border"
+          style={{ color, borderColor:color, background:`${color}18` }}
+        >
+          {badge}
+        </span>
       </div>
 
-      <div className="result-grid" style={{display:"grid",gridTemplateColumns:"280px 1fr",gap:24}}>
-        <div>
-          <div style={{background:"#111",border:"1px solid #242424",borderRadius:6,padding:"28px 20px",textAlign:"center",marginBottom:16}}>
-            <div style={{fontFamily:"'JetBrains Mono'",fontSize:10,letterSpacing:2,color:"#555",textTransform:"uppercase",marginBottom:20}}>SCAM RISK SCORE</div>
-            <RiskMeter score={score}/>
-            <div style={{fontFamily:"'Bebas Neue'",fontSize:22,letterSpacing:2,color,marginBottom:6}}>{result.verdict}</div>
-            <div style={{fontSize:12,color:"#555",lineHeight:1.6}}>{result.summary}</div>
+      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5">
+        {/* Left col */}
+        <div className="flex flex-col gap-4">
+          <div className="card bg-base-200 border border-base-300 shadow-sm text-center p-6">
+            <p className="font-mono-pgc text-[10px] tracking-widest text-base-content/40 uppercase mb-5">
+              Scam Risk Score
+            </p>
+            <RiskMeter score={score} />
+            <p className="font-display text-2xl tracking-widest mb-2" style={{ color }}>{result.verdict}</p>
+            <p className="text-xs text-base-content/50 leading-relaxed">{result.summary}</p>
           </div>
-          <div style={{display:"flex",gap:10}}>
-            <button onClick={()=>alert("Scam reported! Thank you for keeping Bangalore safer.")} style={{flex:1,padding:"13px",background:"#EF4444",color:"#fff",border:"none",borderRadius:4,fontSize:13,fontWeight:600,cursor:"pointer",transition:"background .2s"}} onMouseEnter={e=>e.currentTarget.style.background="#dc2626"} onMouseLeave={e=>e.currentTarget.style.background="#EF4444"}>🚨 Report Scam</button>
-            <button onClick={()=>{navigator.clipboard?.writeText(window.location.href);alert("Link copied!");}} style={{flex:1,padding:"13px",background:"transparent",color:"#E8E8E8",border:"1px solid #242424",borderRadius:4,fontSize:13,fontWeight:600,cursor:"pointer",transition:"all .2s"}} onMouseEnter={e=>{e.currentTarget.style.borderColor="#F59E0B";e.currentTarget.style.color="#F59E0B"}} onMouseLeave={e=>{e.currentTarget.style.borderColor="#242424";e.currentTarget.style.color="#E8E8E8"}}>↗ Share</button>
+
+          <div className="flex gap-3">
+            <button
+              onClick={handleReport}
+              className="btn btn-error flex-1 text-white text-sm font-semibold"
+            >
+              🚨 Report Scam
+            </button>
+            <button
+              onClick={handleShare}
+              className="btn btn-outline flex-1 text-sm font-semibold"
+            >
+              ↗ Share
+            </button>
           </div>
         </div>
-        <div style={{background:"#111",border:"1px solid #242424",borderRadius:6,overflow:"hidden"}}>
-          <div style={{padding:"14px 20px",borderBottom:"1px solid #242424",fontFamily:"'JetBrains Mono'",fontSize:11,letterSpacing:1,color:"#555",textTransform:"uppercase"}}>Detailed Flag Analysis</div>
-          {result.flags.map((f,i)=><FlagRow key={i} flag={f} delay={i*0.07}/>)}
+
+        {/* Flags */}
+        <div className="card bg-base-200 border border-base-300 shadow-sm overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-base-300 font-mono-pgc text-[10px] tracking-widest text-base-content/40 uppercase">
+            Detailed Flag Analysis
+          </div>
+          {result.flags.map((f, i) => (
+            <FlagRow key={i} flag={f} delay={i * 0.07} />
+          ))}
         </div>
       </div>
 
-      <div style={{textAlign:"center",marginTop:40}}>
-        <button onClick={onReset} style={{background:"transparent",color:"#F59E0B",border:"1px solid #F59E0B",borderRadius:4,padding:"14px 40px",fontFamily:"'Bebas Neue'",fontSize:20,letterSpacing:2,cursor:"pointer",transition:"all .2s"}} onMouseEnter={e=>{e.currentTarget.style.background="#F59E0B";e.currentTarget.style.color="#000"}} onMouseLeave={e=>{e.currentTarget.style.background="transparent";e.currentTarget.style.color="#F59E0B"}}>← CHECK ANOTHER LISTING</button>
+      {/* Reset */}
+      <div className="text-center mt-10">
+        <button
+          onClick={onReset}
+          className="btn btn-outline btn-warning font-display text-xl tracking-widest px-10 h-14"
+        >
+          ← CHECK ANOTHER LISTING
+        </button>
       </div>
     </section>
   );
 }
 
-function HowItWorks(){
-  return(
-    <section className="pad-h" style={{maxWidth:1160,margin:"0 auto",padding:"0 48px 100px"}}>
-      <CautionTape/>
-      <div style={{fontFamily:"'JetBrains Mono'",fontSize:10,letterSpacing:3,color:"#F59E0B",textTransform:"uppercase",marginBottom:12}}>THE PROCESS</div>
-      <div style={{fontFamily:"'Bebas Neue'",fontSize:56,letterSpacing:2,marginBottom:48,lineHeight:1}}>HOW IT WORKS</div>
-      <div className="steps-grid" style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:2}}>
-        {HOW_STEPS.map(s=>(
-          <div key={s.num} className="step">
-            <div style={{fontFamily:"'Bebas Neue'",fontSize:64,color:"#242424",lineHeight:1,marginBottom:14}}>{s.num}</div>
-            <div style={{fontSize:28,marginBottom:12}}>{s.icon}</div>
-            <div style={{fontWeight:600,marginBottom:8,fontSize:15}}>{s.title}</div>
-            <div style={{fontSize:13,color:"#555",lineHeight:1.6}}>{s.desc}</div>
+function HowItWorks() {
+  return (
+    <section className="max-w-6xl mx-auto px-4 sm:px-8 pb-24">
+      <div className="caution-tape mb-16 rounded" />
+      <p className="font-mono-pgc text-[10px] tracking-[0.3em] text-amber-400 uppercase mb-3">
+        The Process
+      </p>
+      <h2 className="font-display text-6xl leading-none mb-14">HOW IT WORKS</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-0.5">
+        {HOW_STEPS.map(s => (
+          <div
+            key={s.num}
+            className="bg-base-200 hover:bg-base-300 transition-colors duration-200 p-7 group"
+          >
+            <div className="font-display text-7xl text-base-300 group-hover:text-base-content/10 leading-none mb-4 transition-colors">
+              {s.num}
+            </div>
+            <div className="text-3xl mb-3">{s.icon}</div>
+            <div className="font-semibold text-sm text-base-content mb-2">{s.title}</div>
+            <div className="text-xs text-base-content/50 leading-relaxed">{s.desc}</div>
           </div>
         ))}
       </div>
@@ -351,36 +696,77 @@ function HowItWorks(){
   );
 }
 
-function Footer(){
-  return(
-    <footer className="pad-h" style={{borderTop:"1px solid #242424",padding:"32px 48px",display:"flex",justifyContent:"space-between",alignItems:"center",maxWidth:1160,margin:"0 auto",flexWrap:"wrap",gap:12}}>
-      <span style={{fontFamily:"'Bebas Neue'",fontSize:22,letterSpacing:3,color:"#F59E0B"}}>PG<span style={{color:"#555"}}>Check</span></span>
-      <div style={{fontSize:11,color:"#444",textAlign:"right",lineHeight:1.7}}>Built for Bangalore. Powered by AI + n8n.<br/>Not legal advice. Always verify in person before paying.</div>
+function Footer() {
+  return (
+    <footer className="border-t border-base-300 bg-base-200">
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8 flex flex-wrap justify-between items-center gap-4">
+        <span className="font-display text-2xl tracking-[0.2em]">
+          <span className="text-amber-400">PG</span>
+          <span className="text-base-content/40">Check</span>
+        </span>
+        <p className="text-[11px] text-base-content/30 leading-relaxed text-right">
+          Built for Bangalore. Powered by AI + n8n.<br />
+          Not legal advice. Always verify in person before paying.
+        </p>
+      </div>
     </footer>
   );
 }
 
-export default function App(){
-  const [view,setView]=useState("home");
-  const [result,setResult]=useState(null);
-  const formRef=useRef(null);
+/* ─── Root App ──────────────────────────────────────────────────────── */
+export default function App() {
+  const { theme, toggle } = useTheme();
+  const [view, setView]   = useState("home");
+  const [result, setResult] = useState(null);
+  const formRef = useRef(null);
 
-  const scrollToForm=()=>{setView("form");setTimeout(()=>formRef.current?.scrollIntoView({behavior:"smooth"}),80)};
-  const handleResult=(data)=>{setResult(data);setView("result");setTimeout(()=>window.scrollTo({top:0,behavior:"smooth"}),50)};
-  const handleReset=()=>{setResult(null);setView("form");setTimeout(()=>formRef.current?.scrollIntoView({behavior:"smooth"}),80)};
+  const scrollToForm  = () => { setView("form");   setTimeout(() => formRef.current?.scrollIntoView({ behavior:"smooth" }), 80); };
+  const handleResult  = (data) => { setResult(data); setView("result"); setTimeout(() => window.scrollTo({ top:0, behavior:"smooth" }), 50); };
+  const handleReset   = () => { setResult(null); setView("form"); setTimeout(() => formRef.current?.scrollIntoView({ behavior:"smooth" }), 80); };
 
-  return(
+  return (
     <>
-      <style>{css}</style>
-      <Noise/>
-      <Nav/>
-      {view!=="result"&&<Hero onCTA={scrollToForm}/>}
-      {view==="result"&&result
-        ?<ResultSection result={result} onReset={handleReset}/>
-        :<div ref={formRef}><AnalyzeForm onResult={handleResult}/></div>
-      }
-      <HowItWorks/>
-      <Footer/>
+      {/* react-hot-toast — theme-aware */}
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            fontFamily: "'Inter', sans-serif",
+            fontSize: "13px",
+            fontWeight: 500,
+            borderRadius: "10px",
+            background: theme === "dark" ? "#1d232a" : "#ffffff",
+            color:      theme === "dark" ? "#e8e8e8"  : "#1a1a1a",
+            border:     theme === "dark" ? "1px solid #2a3340" : "1px solid #e5e7eb",
+            boxShadow:  "0 8px 32px rgba(0,0,0,0.2)",
+          },
+          success: { iconTheme:{ primary:"#22c55e", secondary:"#fff" } },
+          error:   { iconTheme:{ primary:"#ef4444", secondary:"#fff" } },
+          loading: { iconTheme:{ primary:"#F59E0B", secondary:"transparent" } },
+          duration: 3500,
+        }}
+      />
+
+      {/* Animated background + noise */}
+      <Background theme={theme} />
+      <div className="noise-overlay" aria-hidden />
+
+      {/* Nav */}
+      <Nav theme={theme} toggle={toggle} />
+
+      {/* Main content */}
+      <main>
+        {view !== "result" && <Hero onCTA={scrollToForm} />}
+
+        {view === "result" && result
+          ? <ResultSection result={result} onReset={handleReset} />
+          : <div ref={formRef}><AnalyzeForm onResult={handleResult} /></div>
+        }
+
+        <HowItWorks />
+      </main>
+
+      <Footer />
     </>
   );
 }

@@ -1,0 +1,211 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Bebas+Neue&display=swap');
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: light --default, dark --prefersdark;
+}
+
+/* ── Base ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+/* ── Scrollbar ───────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: oklch(var(--bc)/0.15); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: oklch(var(--bc)/0.3); }
+
+/* ── Fonts ───────────────────────────────────────────── */
+.font-display  { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.04em; }
+.font-mono-pgc { font-family: 'JetBrains Mono', monospace; }
+
+/* ════════════════════════════════════════════════════════
+   ANIMATED BACKGROUND
+   ════════════════════════════════════════════════════════ */
+
+/* -- Wrapper that sits behind everything -------------- */
+.bg-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* -- Dot grid ----------------------------------------- */
+.bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle, oklch(var(--bc)/0.10) 1px, transparent 1px);
+  background-size: 36px 36px;
+  animation: gridDrift 60s linear infinite;
+}
+
+@keyframes gridDrift {
+  0%   { background-position: 0 0; }
+  100% { background-position: 72px 72px; }
+}
+
+/* -- Gradient orbs ------------------------------------ */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: var(--orb-opacity, 0.22);
+  animation: orbFloat var(--orb-dur, 18s) ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Dark-mode orbs */
+[data-theme="dark"] .orb { --orb-opacity: 0.20; }
+[data-theme="light"] .orb { --orb-opacity: 0.13; }
+
+.orb-1 {
+  width: 520px; height: 520px;
+  background: radial-gradient(circle at 40% 40%, #F59E0B, #b45209 60%, transparent);
+  top: -140px; left: -140px;
+  --orb-dur: 20s;
+  animation-name: orbFloat1;
+}
+
+.orb-2 {
+  width: 600px; height: 600px;
+  background: radial-gradient(circle at 60% 60%, #ef4444, #7f1d1d 60%, transparent);
+  bottom: -180px; right: -160px;
+  --orb-dur: 26s;
+  animation-name: orbFloat2;
+}
+
+.orb-3 {
+  width: 380px; height: 380px;
+  background: radial-gradient(circle at 50% 50%, #6366f1, #312e81 60%, transparent);
+  top: 40%; left: 55%;
+  --orb-dur: 22s;
+  animation-name: orbFloat3;
+}
+
+.orb-4 {
+  width: 280px; height: 280px;
+  background: radial-gradient(circle at 50% 50%, #22c55e, #14532d 60%, transparent);
+  top: 60%; left: 10%;
+  --orb-dur: 30s;
+  animation-name: orbFloat4;
+}
+
+/* Four distinct gentle paths */
+@keyframes orbFloat1 {
+  0%   { transform: translate(0, 0)      scale(1);    }
+  33%  { transform: translate(80px, 60px) scale(1.08); }
+  66%  { transform: translate(30px, 120px) scale(0.95); }
+  100% { transform: translate(100px, 40px) scale(1.05); }
+}
+
+@keyframes orbFloat2 {
+  0%   { transform: translate(0, 0)       scale(1);    }
+  33%  { transform: translate(-70px, -50px) scale(1.1);  }
+  66%  { transform: translate(-120px, 30px)  scale(0.92); }
+  100% { transform: translate(-50px, -80px)  scale(1.04); }
+}
+
+@keyframes orbFloat3 {
+  0%   { transform: translate(0, 0)        scale(1);    }
+  25%  { transform: translate(-60px, 80px)  scale(1.12); }
+  50%  { transform: translate(40px, 140px) scale(0.9);  }
+  75%  { transform: translate(-80px, 60px) scale(1.06); }
+  100% { transform: translate(30px, -20px)  scale(1);   }
+}
+
+@keyframes orbFloat4 {
+  0%   { transform: translate(0, 0)       scale(1);    }
+  40%  { transform: translate(100px, -80px) scale(1.15); }
+  100% { transform: translate(50px, 60px)  scale(0.9);  }
+}
+
+/* -- Shooting star / scan line ----------------------- */
+.scanline {
+  position: absolute;
+  left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    oklch(var(--bc)/0.04) 30%,
+    oklch(var(--bc)/0.10) 50%,
+    oklch(var(--bc)/0.04) 70%,
+    transparent 100%
+  );
+  animation: scanMove 8s ease-in-out infinite;
+  opacity: 0;
+}
+
+@keyframes scanMove {
+  0%   { top: -2px; opacity: 0; }
+  5%   { opacity: 1; }
+  95%  { opacity: 1; }
+  100% { top: 100vh; opacity: 0; }
+}
+
+/* -- Glowing line top accent ------------------------- */
+.glow-line {
+  position: absolute;
+  top: 0; left: 10%; right: 10%;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent,
+    #F59E0B 30%, #ef4444 50%, #F59E0B 70%,
+    transparent
+  );
+  box-shadow: 0 0 18px 3px #F59E0B66, 0 0 50px 8px #ef444433;
+  animation: glowPulse 4s ease-in-out infinite alternate;
+  opacity: 0.6;
+}
+
+@keyframes glowPulse {
+  from { opacity: 0.4; filter: blur(0px); }
+  to   { opacity: 0.9; filter: blur(1px); }
+}
+
+/* ── Animations (rest of UI) ─────────────────────────── */
+@keyframes fadeUp     { from { opacity:0; transform:translateY(24px) } to { opacity:1; transform:translateY(0) } }
+@keyframes fadeIn     { from { opacity:0 } to { opacity:1 } }
+@keyframes slideRight { from { opacity:0; transform:translateX(-14px) } to { opacity:1; transform:translateX(0) } }
+@keyframes spin       { to   { transform:rotate(360deg) } }
+@keyframes pulseDot   { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.65)} }
+
+.anim-fu0 { animation: fadeUp .5s ease both; }
+.anim-fu1 { animation: fadeUp .5s .10s ease both; opacity:0; animation-fill-mode:forwards; }
+.anim-fu2 { animation: fadeUp .5s .20s ease both; opacity:0; animation-fill-mode:forwards; }
+.anim-fu3 { animation: fadeUp .5s .30s ease both; opacity:0; animation-fill-mode:forwards; }
+.anim-fu4 { animation: fadeUp .5s .40s ease both; opacity:0; animation-fill-mode:forwards; }
+.anim-fi  { animation: fadeIn .4s ease; }
+
+.anim-spin      { animation: spin .75s linear infinite; }
+.anim-pulse-dot { animation: pulseDot 2s infinite; }
+.anim-slide     { animation: slideRight .4s ease both; opacity:0; animation-fill-mode:forwards; }
+
+/* ── Caution tape ────────────────────────────────────── */
+.caution-tape {
+  height: 20px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #F59E0B 0px, #F59E0B 18px,
+    oklch(var(--b1)) 18px, oklch(var(--b1)) 36px
+  );
+  opacity: 0.14;
+}
+
+/* ── Noise overlay ───────────────────────────────────── */
+.noise-overlay {
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: 901;
+  opacity: 0.20;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+}
+
+/* ── Main content sits above bg-scene ─────────────────── */
+#root > * { position: relative; z-index: 1; }
