@@ -1,35 +1,34 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Bebas+Neue&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 @plugin "daisyui" {
   themes: light --default, dark --prefersdark;
 }
 
-/* ── Base ─────────────────────────────────────────────── */
+/* ── Reset ──────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
   font-family: 'Inter', sans-serif;
   min-height: 100vh;
   overflow-x: hidden;
-  transition: background-color 0.4s ease, color 0.4s ease;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* ── Scrollbar ───────────────────────────────────────── */
+/* ── Scrollbar ───────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: oklch(var(--bc)/0.15); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: oklch(var(--bc)/0.3); }
 
-/* ── Fonts ───────────────────────────────────────────── */
-.font-display  { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.04em; }
-.font-mono-pgc { font-family: 'JetBrains Mono', monospace; }
+/* ── Typography ──────────────────────────────────────────── */
+.font-heading { font-family: 'Space Grotesk', sans-serif; }
 
-/* ════════════════════════════════════════════════════════
-   ANIMATED BACKGROUND
-   ════════════════════════════════════════════════════════ */
+/* ── Base background colors ──────────────────────────────── */
+[data-theme="dark"] body { background-color: #0f1117; }
+[data-theme="light"] body { background-color: #f8f9fc; }
 
-/* -- Wrapper that sits behind everything -------------- */
-.bg-scene {
+/* ── Animated orb background ─────────────────────────────── */
+.bg-orbs {
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -37,175 +36,172 @@ body {
   overflow: hidden;
 }
 
-/* -- Dot grid ----------------------------------------- */
-.bg-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(circle, oklch(var(--bc)/0.10) 1px, transparent 1px);
-  background-size: 36px 36px;
-  animation: gridDrift 60s linear infinite;
-}
-
-@keyframes gridDrift {
-  0%   { background-position: 0 0; }
-  100% { background-position: 72px 72px; }
-}
-
-/* -- Gradient orbs ------------------------------------ */
-.orb {
+.bg-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(90px);
-  opacity: var(--orb-opacity, 0.22);
-  animation: orbFloat var(--orb-dur, 18s) ease-in-out infinite alternate;
+  filter: blur(60px);
   will-change: transform;
 }
 
-/* Dark-mode orbs */
-[data-theme="dark"] .orb { --orb-opacity: 0.20; }
-[data-theme="light"] .orb { --orb-opacity: 0.13; }
+/* Amber orb — top-left */
+.bg-orb-1 {
+  width: 680px;
+  height: 680px;
+  top: -200px;
+  left: -180px;
+  animation: orbDrift1 20s ease-in-out infinite alternate;
+}
+[data-theme="dark"]  .bg-orb-1 { background: radial-gradient(circle at 40% 40%, rgba(245,158,11,0.55), transparent 65%); }
+[data-theme="light"] .bg-orb-1 { background: radial-gradient(circle at 40% 40%, rgba(245,158,11,0.25), transparent 65%); }
 
-.orb-1 {
-  width: 520px; height: 520px;
-  background: radial-gradient(circle at 40% 40%, #F59E0B, #b45209 60%, transparent);
-  top: -140px; left: -140px;
-  --orb-dur: 20s;
-  animation-name: orbFloat1;
+/* Red orb — bottom-right */
+.bg-orb-2 {
+  width: 720px;
+  height: 720px;
+  bottom: -220px;
+  right: -180px;
+  animation: orbDrift2 26s ease-in-out infinite alternate;
+}
+[data-theme="dark"]  .bg-orb-2 { background: radial-gradient(circle at 60% 60%, rgba(239,68,68,0.45), transparent 65%); }
+[data-theme="light"] .bg-orb-2 { background: radial-gradient(circle at 60% 60%, rgba(239,68,68,0.18), transparent 65%); }
+
+/* Indigo orb — center */
+.bg-orb-3 {
+  width: 520px;
+  height: 520px;
+  top: 35%;
+  left: 50%;
+  animation: orbDrift3 22s ease-in-out infinite alternate;
+}
+[data-theme="dark"]  .bg-orb-3 { background: radial-gradient(circle at 50% 50%, rgba(99,102,241,0.38), transparent 65%); }
+[data-theme="light"] .bg-orb-3 { background: radial-gradient(circle at 50% 50%, rgba(99,102,241,0.14), transparent 65%); }
+
+/* Green orb — top-right */
+.bg-orb-4 {
+  width: 420px;
+  height: 420px;
+  top: -80px;
+  right: -100px;
+  animation: orbDrift4 17s ease-in-out infinite alternate;
+}
+[data-theme="dark"]  .bg-orb-4 { background: radial-gradient(circle at 50% 50%, rgba(34,197,94,0.28), transparent 65%); }
+[data-theme="light"] .bg-orb-4 { background: radial-gradient(circle at 50% 50%, rgba(34,197,94,0.10), transparent 65%); }
+
+@keyframes orbDrift1 {
+  0%   { transform: translate(0px,   0px)   scale(1);    }
+  30%  { transform: translate(80px,  100px) scale(1.08); }
+  70%  { transform: translate(40px,  60px)  scale(0.96); }
+  100% { transform: translate(60px,  150px) scale(1.04); }
 }
 
-.orb-2 {
-  width: 600px; height: 600px;
-  background: radial-gradient(circle at 60% 60%, #ef4444, #7f1d1d 60%, transparent);
-  bottom: -180px; right: -160px;
-  --orb-dur: 26s;
-  animation-name: orbFloat2;
+@keyframes orbDrift2 {
+  0%   { transform: translate(0px,   0px)    scale(1);    }
+  35%  { transform: translate(-90px, -70px)  scale(1.10); }
+  70%  { transform: translate(-50px, -130px) scale(0.94); }
+  100% { transform: translate(-70px, -80px)  scale(1.05); }
 }
 
-.orb-3 {
-  width: 380px; height: 380px;
-  background: radial-gradient(circle at 50% 50%, #6366f1, #312e81 60%, transparent);
-  top: 40%; left: 55%;
-  --orb-dur: 22s;
-  animation-name: orbFloat3;
+@keyframes orbDrift3 {
+  0%   { transform: translate(-50%, -50%) scale(1);    }
+  25%  { transform: translate(-60%, -40%) scale(1.10); }
+  50%  { transform: translate(-42%, -58%) scale(0.92); }
+  75%  { transform: translate(-56%, -44%) scale(1.06); }
+  100% { transform: translate(-46%, -52%) scale(0.98); }
 }
 
-.orb-4 {
-  width: 280px; height: 280px;
-  background: radial-gradient(circle at 50% 50%, #22c55e, #14532d 60%, transparent);
-  top: 60%; left: 10%;
-  --orb-dur: 30s;
-  animation-name: orbFloat4;
+@keyframes orbDrift4 {
+  0%   { transform: translate(0px,  0px)   scale(1);    }
+  40%  { transform: translate(-60px, 80px) scale(1.12); }
+  100% { transform: translate(-30px, 50px) scale(0.95); }
 }
 
-/* Four distinct gentle paths */
-@keyframes orbFloat1 {
-  0%   { transform: translate(0, 0)      scale(1);    }
-  33%  { transform: translate(80px, 60px) scale(1.08); }
-  66%  { transform: translate(30px, 120px) scale(0.95); }
-  100% { transform: translate(100px, 40px) scale(1.05); }
+/* ── Dot grid overlay (drifting) ─────────────────────────── */
+.dot-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, oklch(var(--bc)/0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  animation: gridDrift 40s linear infinite;
 }
 
-@keyframes orbFloat2 {
-  0%   { transform: translate(0, 0)       scale(1);    }
-  33%  { transform: translate(-70px, -50px) scale(1.1);  }
-  66%  { transform: translate(-120px, 30px)  scale(0.92); }
-  100% { transform: translate(-50px, -80px)  scale(1.04); }
+@keyframes gridDrift {
+  0%   { background-position: 0px 0px; }
+  100% { background-position: 56px 56px; }
 }
 
-@keyframes orbFloat3 {
-  0%   { transform: translate(0, 0)        scale(1);    }
-  25%  { transform: translate(-60px, 80px)  scale(1.12); }
-  50%  { transform: translate(40px, 140px) scale(0.9);  }
-  75%  { transform: translate(-80px, 60px) scale(1.06); }
-  100% { transform: translate(30px, -20px)  scale(1);   }
-}
-
-@keyframes orbFloat4 {
-  0%   { transform: translate(0, 0)       scale(1);    }
-  40%  { transform: translate(100px, -80px) scale(1.15); }
-  100% { transform: translate(50px, 60px)  scale(0.9);  }
-}
-
-/* -- Shooting star / scan line ----------------------- */
-.scanline {
-  position: absolute;
-  left: 0; right: 0;
-  height: 1px;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    oklch(var(--bc)/0.04) 30%,
-    oklch(var(--bc)/0.10) 50%,
-    oklch(var(--bc)/0.04) 70%,
-    transparent 100%
-  );
-  animation: scanMove 8s ease-in-out infinite;
-  opacity: 0;
-}
-
-@keyframes scanMove {
-  0%   { top: -2px; opacity: 0; }
-  5%   { opacity: 1; }
-  95%  { opacity: 1; }
-  100% { top: 100vh; opacity: 0; }
-}
-
-/* -- Glowing line top accent ------------------------- */
-.glow-line {
-  position: absolute;
-  top: 0; left: 10%; right: 10%;
-  height: 1px;
-  background: linear-gradient(90deg,
-    transparent,
-    #F59E0B 30%, #ef4444 50%, #F59E0B 70%,
-    transparent
-  );
-  box-shadow: 0 0 18px 3px #F59E0B66, 0 0 50px 8px #ef444433;
-  animation: glowPulse 4s ease-in-out infinite alternate;
-  opacity: 0.6;
-}
-
-@keyframes glowPulse {
-  from { opacity: 0.4; filter: blur(0px); }
-  to   { opacity: 0.9; filter: blur(1px); }
-}
-
-/* ── Animations (rest of UI) ─────────────────────────── */
-@keyframes fadeUp     { from { opacity:0; transform:translateY(24px) } to { opacity:1; transform:translateY(0) } }
-@keyframes fadeIn     { from { opacity:0 } to { opacity:1 } }
-@keyframes slideRight { from { opacity:0; transform:translateX(-14px) } to { opacity:1; transform:translateX(0) } }
-@keyframes spin       { to   { transform:rotate(360deg) } }
-@keyframes pulseDot   { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.65)} }
-
-.anim-fu0 { animation: fadeUp .5s ease both; }
-.anim-fu1 { animation: fadeUp .5s .10s ease both; opacity:0; animation-fill-mode:forwards; }
-.anim-fu2 { animation: fadeUp .5s .20s ease both; opacity:0; animation-fill-mode:forwards; }
-.anim-fu3 { animation: fadeUp .5s .30s ease both; opacity:0; animation-fill-mode:forwards; }
-.anim-fu4 { animation: fadeUp .5s .40s ease both; opacity:0; animation-fill-mode:forwards; }
-.anim-fi  { animation: fadeIn .4s ease; }
-
-.anim-spin      { animation: spin .75s linear infinite; }
-.anim-pulse-dot { animation: pulseDot 2s infinite; }
-.anim-slide     { animation: slideRight .4s ease both; opacity:0; animation-fill-mode:forwards; }
-
-/* ── Caution tape ────────────────────────────────────── */
-.caution-tape {
-  height: 20px;
-  background: repeating-linear-gradient(
-    -45deg,
-    #F59E0B 0px, #F59E0B 18px,
-    oklch(var(--b1)) 18px, oklch(var(--b1)) 36px
-  );
-  opacity: 0.14;
-}
-
-/* ── Noise overlay ───────────────────────────────────── */
-.noise-overlay {
-  position: fixed; inset: 0;
-  pointer-events: none; z-index: 901;
-  opacity: 0.20;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-}
-
-/* ── Main content sits above bg-scene ─────────────────── */
+/* ── Content above bg ────────────────────────────────────── */
 #root > * { position: relative; z-index: 1; }
+
+/* ── Animations ──────────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes slideRight {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.65); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.anim-fu0 { animation: fadeUp 0.5s ease both; }
+.anim-fu1 { animation: fadeUp 0.5s 0.08s ease both; opacity: 0; animation-fill-mode: forwards; }
+.anim-fu2 { animation: fadeUp 0.5s 0.16s ease both; opacity: 0; animation-fill-mode: forwards; }
+.anim-fu3 { animation: fadeUp 0.5s 0.24s ease both; opacity: 0; animation-fill-mode: forwards; }
+.anim-fu4 { animation: fadeUp 0.5s 0.32s ease both; opacity: 0; animation-fill-mode: forwards; }
+.anim-fi  { animation: fadeIn 0.4s ease; }
+.anim-slide { animation: slideRight 0.35s ease both; opacity: 0; animation-fill-mode: forwards; }
+.anim-pulse-dot { animation: pulseDot 2s infinite; }
+
+/* ── Risk badge shimmer ──────────────────────────────────── */
+.risk-badge-high {
+  background: linear-gradient(135deg, rgba(239,68,68,0.15), rgba(239,68,68,0.05));
+  border: 1px solid rgba(239,68,68,0.3);
+}
+.risk-badge-med {
+  background: linear-gradient(135deg, rgba(234,179,8,0.15), rgba(234,179,8,0.05));
+  border: 1px solid rgba(234,179,8,0.3);
+}
+.risk-badge-low {
+  background: linear-gradient(135deg, rgba(34,197,94,0.15), rgba(34,197,94,0.05));
+  border: 1px solid rgba(34,197,94,0.3);
+}
+
+/* ── Card glass effect ───────────────────────────────────── */
+.card-glass {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ── Hero gradient text ──────────────────────────────────── */
+.text-gradient-amber {
+  background: linear-gradient(135deg, #F59E0B, #EF4444);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Stat border accent ──────────────────────────────────── */
+.stat-item {
+  padding-left: 1rem;
+  border-left: 2px solid rgba(245,158,11,0.4);
+}
+
+/* ── Focus glow on inputs ────────────────────────────────── */
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: #F59E0B !important;
+  box-shadow: 0 0 0 3px rgba(245,158,11,0.12) !important;
+}
